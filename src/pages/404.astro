@@ -12,8 +12,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <h1 class="mt-4 text-2xl font-bold text-stone-900 dark:text-stone-50">ページが見つかりません</h1>
     <p class="mt-4 text-stone-600 dark:text-stone-300">URL が間違っているか、ページが移動または削除された可能性があります。</p>
     {/* ホームと記事一覧へ戻るリンクを横に並べる */}
+    {/* 白い文字のボタンは、コントラストを保つため背景を brand-700（ホバー時は brand-900）にする */}
     <div class="mt-8 flex flex-wrap justify-center gap-3">
-      <a href="/" class="rounded-full bg-brand-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-700">ホームへ戻る</a>
+      <a href="/" class="rounded-full bg-brand-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-900">ホームへ戻る</a>
       <a href="/blog/" class="rounded-full border border-stone-300 px-5 py-2.5 text-sm font-bold transition hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800">記事一覧へ</a>
     </div>
   </section>

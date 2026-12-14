@@ -30,20 +30,22 @@ const itemClass =
 ---
 
 {/* ページが 2 つ以上あるときだけ表示する */}
+{/* ページ送りのナビゲーション。リストで前へ・番号・次へを横に並べる */}
+{/* 注意: 丸かっこの直後（要素より前）は JavaScript として読まれるので、波かっこ付きのコメントを置くとオブジェクトと誤解されてビルドが失敗する。コメントは式の外か、要素の子の位置に書く */}
 {
   lastPage > 1 && (
-    {/* ページ送りのナビゲーション。リストで前へ・番号・次へを横に並べる */}
     <nav aria-label="ページ送り" class="mt-12">
       <ul class="flex flex-wrap items-center justify-center gap-2">
         <li>
           {/* prevUrl があればリンク、なければ押せない見た目の span を出す（三項演算子の両側に丸かっこで要素を書く） */}
           {/* class:list に配列を渡すと、要素を空白でつないだクラス名になる。rel の prev は前のページを表す */}
+          {/* 押せない項目の文字色は、ダーク表示でも読めるよう stone-600 より明るい stone-500 にする */}
           {prevUrl ? (
             <a href={prevUrl} rel="prev" class:list={[itemClass, "border-stone-300 hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800"]}>
               ← 前へ
             </a>
           ) : (
-            <span class:list={[itemClass, "cursor-not-allowed border-stone-200 text-stone-400 dark:border-stone-800 dark:text-stone-600"]} aria-hidden="true">
+            <span class:list={[itemClass, "cursor-not-allowed border-stone-200 text-stone-400 dark:border-stone-800 dark:text-stone-500"]} aria-hidden="true">
               ← 前へ
             </span>
           )}
@@ -52,13 +54,14 @@ const itemClass =
         {pages.map((page) => (
           <li>
             {/* class:list は Astro の属性で、配列やオブジェクトからクラス名を組み立てる。オブジェクトのキーは値が true のときだけ使われる */}
+            {/* 今いるページは白い文字なので、コントラストを保てる濃い brand-700 を背景にする */}
             <a
               href={pageUrl(page)}
               aria-current={page === currentPage ? "page" : undefined}
               class:list={[
                 itemClass,
                 {
-                  "border-brand-600 bg-brand-600 text-white": page === currentPage,
+                  "border-brand-700 bg-brand-700 text-white": page === currentPage,
                   "border-stone-300 hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800": page !== currentPage,
                 },
               ]}
@@ -74,7 +77,7 @@ const itemClass =
               次へ →
             </a>
           ) : (
-            <span class:list={[itemClass, "cursor-not-allowed border-stone-200 text-stone-400 dark:border-stone-800 dark:text-stone-600"]} aria-hidden="true">
+            <span class:list={[itemClass, "cursor-not-allowed border-stone-200 text-stone-400 dark:border-stone-800 dark:text-stone-500"]} aria-hidden="true">
               次へ →
             </span>
           )}

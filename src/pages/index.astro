@@ -30,7 +30,8 @@ const popular = articles.filter((post) => post.data.topArticle);
     {/* flex と flex-wrap で、ボタンを横に並べ、入りきらなければ折り返す */}
     <div class="mt-6 flex flex-wrap gap-3">
       {/* a 要素はリンク。href に移動先のパスを書く */}
-      <a href="/blog/" class="rounded-full bg-brand-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-700">記事一覧を見る</a>
+      {/* 白い文字が読みやすいよう（WCAG AA のコントラスト比 4.5:1 以上）、背景は濃いめの brand-700、ホバー時はさらに濃い brand-900 にする */}
+      <a href="/blog/" class="rounded-full bg-brand-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-900">記事一覧を見る</a>
       <a href="/about/" class="rounded-full border border-stone-300 px-5 py-2.5 text-sm font-bold transition hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800">About</a>
     </div>
   </section>

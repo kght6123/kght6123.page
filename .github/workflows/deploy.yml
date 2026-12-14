@@ -17,19 +17,17 @@ on:
   workflow_dispatch:
 
 # permissions は、このワークフローに渡す GITHUB_TOKEN の権限。必要最小限にする
+# ここ（ワークフロー全体）は既定値で、リポジトリの中身を読むだけにする。書き込みが必要なジョブだけ、ジョブの中で権限を足す
 permissions:
-  # リポジトリの中身は読むだけ
   contents: read
-  # プレビュー URL を PR にコメントするための書き込み権限
-  pull-requests: write
-  # Firebase のアクションがチェック結果を書き込むための権限
-  checks: write
 
-# concurrency は同時実行の制御。同じグループのワークフローが新しく動いたら、古い方を取り消す
+# concurrency は同時実行の制御。同じグループのワークフローは 1 つずつ順番に動く
 concurrency:
   # `${{ 式 }}` は GitHub Actions の式。github.workflow はワークフロー名、github.ref はブランチなどの参照名
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # cancel-in-progress が true なら、新しい実行が来たとき古い方を取り消す。式の結果（true / false）をそのまま使える
+  # PR のときだけ取り消す（古いプレビューは不要）。本番へのデプロイは途中で止めると中途半端になるので、取り消さずに順番待ちにする
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # jobs は実行する仕事（ジョブ）の一覧。ジョブは別々の仮想マシンで動く
 jobs:
@@ -38,6 +36,9 @@ jobs:
     name: Build
     # runs-on は使う仮想マシンの種類。ubuntu-latest は最新の Ubuntu
     runs-on: ubuntu-latest
+    # ジョブごとの permissions は、ワークフロー全体の設定を置き換える。ビルドは読むだけで足りる
+    permissions:
+      contents: read
     # steps は上から順に実行する手順の配列。`- ` で始まる行が配列の 1 要素
     steps:
       # uses は公開されているアクション（部品）を使う指定。`@v7` はそのアクションのバージョン
@@ -112,6 +113,14 @@ jobs:
     # `&&` は「かつ」。github.event.pull_request.head.repo.full_name は PR 元のリポジトリ名
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    # デプロイのジョブだけ、書き込みの権限を足す（ジョブに書いた permissions は、書いた項目以外が none になる）
+    permissions:
+      # リポジトリの中身は読むだけ
+      contents: read
+      # プレビュー URL を PR にコメントするための書き込み権限
+      pull-requests: write
+      # Firebase のアクションがチェック結果を書き込むための権限
+      checks: write
     # env はこのジョブの中で使える環境変数。秘密情報（secrets）が登録済みかを 'true' / 'false' の文字列で持つ
     # secrets.名前 はリポジトリの Settings → Secrets に登録した値。登録がなければ空文字になる
     env:
@@ -153,6 +162,11 @@ jobs:
     # master への push か、master での手動実行のときだけ動く。`||` は「または」
     if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    # 本番のデプロイも、プレビューと同じ権限にそろえる
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
     # environment を指定すると、Settings → Environments で「承認が必要」などの保護をかけられる
     environment:
       name: production

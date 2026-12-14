@@ -23,6 +23,8 @@ const posts = defineCollection({
     // generateId はエントリーの id（= URL のスラッグ）を決める関数
     // `({ entry }) => ...` は、引数のオブジェクトから entry プロパティだけを取り出す（引数の分割代入）アロー関数
     // entry は base からのファイルパス。`.replace(/\.mdx?$/, "")` で末尾の .md / .mdx を消してから slug に通す
+    // 注意: github-slugger は「/」を取り除く。サブフォルダに入れると "foo/bar" が "foobar" になり URL が変わってしまうので、
+    // 記事ファイルは src/content/posts の直下にフラットに置くこと（旧サイトと同じ URL を保つため）
     generateId: ({ entry }) => slug(entry.replace(/\.mdx?$/, "")),
   }),
   // schema は frontmatter の形の定義。`({ image }) => ...` で、Astro が渡す image ヘルパーを受け取る

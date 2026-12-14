@@ -31,6 +31,33 @@ const blogEntries = existsSync(blogDir)
     new Set(readdirSync(blogDir).map(nfc))
   : new Set();
 
+// 1 ページに並べる記事の数。src/lib/site.ts の SITE.pageSize と同じ値にそろえる（.mjs からは .ts を直接 import できないため、ここに書き写している）
+const PAGE_SIZE = 6;
+// 記事一覧に出さない「記事ではないページ」のファイル名（拡張子なし）。src/lib/posts.ts の NON_ARTICLE_IDS と同じ
+const NON_ARTICLE_NAMES = new Set(["index", "privacy-policy"]);
+
+// src/content/posts の直下にある記事ファイルを数える（記事はフォルダに分けず直下に置く決まりのため、直下だけを見る）
+// readdirSync(パス, { withFileTypes: true }) は、名前だけでなく「ファイルかフォルダか」も分かる Dirent の配列を返す
+const articleCount = readdirSync(join(root, "src", "content", "posts"), { withFileTypes: true }).filter(
+  (entry) =>
+    // isFile() はファイルなら true（images などのフォルダは数えない）
+    entry.isFile() &&
+    // 正規表現 /\.mdx?$/ は「末尾が .md か .mdx」。test(文字列) は一致すれば true を返す
+    /\.mdx?$/.test(entry.name) &&
+    // startsWith("_") は「_ で始まる」なら true。content.config.ts の glob と同じく、_ で始まるファイルは記事にしない
+    !entry.name.startsWith("_") &&
+    // 拡張子を取り除いた名前が、記事ではないページの一覧に入っていなければ記事として数える
+    !NON_ARTICLE_NAMES.has(entry.name.replace(/\.mdx?$/, "")),
+).length;
+
+// Math.ceil は小数点以下を切り上げる。例えば記事が 65 件なら 65 / 6 = 10.83… → 11 ページ
+// Math.max(1, …) で、記事が 0 件でも最低 1 ページ（/blog/）はあることにする
+const lastPage = Math.max(1, Math.ceil(articleCount / PAGE_SIZE));
+
+// 一覧の 2 ページ目から最後のページまでのファイルパスを作る（1 ページ目は "blog/index.html" で別に確認する）
+// Array.from({ length: n }, (_, i) => …) は長さ n の配列を作り、i（0 から数える番号）を使って各要素を決める
+const listPages = Array.from({ length: lastPage - 1 }, (_, i) => `blog/${i + 2}/index.html`);
+
 // 確認する項目の配列。`{ label, ok }` の形にそろえる
 const checks = [
   // 記事ページ: dist/blog/<スラッグ>/index.html があるか
@@ -43,7 +70,8 @@ const checks = [
   ...[
     "index.html",
     "blog/index.html",
-    "blog/2/index.html",
+    // `...配列` はスプレッド構文で、配列の中身をここに 1 つずつ並べる（一覧の 2 ページ目以降）
+    ...listPages,
     "about/index.html",
     "404.html",
     "rss.xml",
@@ -63,7 +91,7 @@ function findActualName(slug) {
 const missing = checks.filter((check) => !check.ok);
 
 // console.log は画面（標準出力）に文字を出す
-console.log(`確認した URL / ファイル: ${checks.length} 件`);
+console.log(`確認した URL / ファイル: ${checks.length} 件（記事 ${articleCount} 件、一覧 ${lastPage} ページ）`);
 
 if (missing.length > 0) {
   // console.error は標準エラー出力に出す。CI のログで目立つ

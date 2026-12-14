@@ -4,10 +4,14 @@
 ---
 
 {/* data-theme-toggle は自作のデータ属性。下のスクリプトがこの属性を目印にボタンを探す */}
+{/* aria-pressed は「押された状態か」を読み上げソフトに伝える属性（オン／オフのボタンになる）。ここでは true が「ダーク表示がオン」 */}
+{/* 初期値は false にしておき、下のスクリプトがページを開いたときに今の表示に合わせて書き換える */}
+{/* オン／オフのボタンは、状態で名前を変えずに「何がオンになるか」を名前にする（読み上げは「ダーク表示、押されています」のようになる） */}
 <button
   type="button"
   data-theme-toggle
-  aria-label="ライト／ダークの表示を切り替える"
+  aria-pressed="false"
+  aria-label="ダーク表示"
   title="表示モードを切り替える"
   class="inline-flex size-10 items-center justify-center rounded-full text-stone-600 transition hover:bg-stone-200 dark:text-stone-300 dark:hover:bg-stone-800"
 >
@@ -28,14 +32,31 @@
   // `<HTMLButtonElement>` は「取れる要素はボタン」という型引数（ジェネリクス）
   const buttons = document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]");
 
+  // すべてのボタンの aria-pressed を、今の明暗に合わせる関数。`(isDark: boolean): void` は「真偽値を受け取り、何も返さない」という型
+  const syncPressed = (isDark: boolean): void => {
+    // setAttribute(属性名, 値) は属性を書き換える。値は文字列なので String() で true / false を "true" / "false" に変換する
+    buttons.forEach((button) => button.setAttribute("aria-pressed", String(isDark)));
+  };
+
+  // classList.contains("dark") は dark クラスが付いていれば true。ページを開いた時点の状態をボタンに反映する
+  syncPressed(document.documentElement.classList.contains("dark"));
+
   // forEach は配列（ここでは NodeList）の要素ごとに関数を実行する
   buttons.forEach((button) => {
     // addEventListener("click", 関数) で、クリックされたときに関数を実行する
     button.addEventListener("click", () => {
       // classList.toggle("dark") は dark クラスを付け外しし、付いた後なら true を返す
       const isDark = document.documentElement.classList.toggle("dark");
-      // localStorage はブラウザに文字列を保存する仕組み。次に開いたときも同じ明暗にする
-      localStorage.setItem("theme", isDark ? "dark" : "light");
+      // 切り替えた後の状態をボタンにも伝える
+      syncPressed(isDark);
+      // try / catch は、中でエラーが起きても catch に処理を移して止まらないようにする構文
+      // プライベートブラウズなどで localStorage が使えないと setItem がエラーになるため、そのときは保存だけあきらめる
+      try {
+        // localStorage はブラウザに文字列を保存する仕組み。次に開いたときも同じ明暗にする
+        localStorage.setItem("theme", isDark ? "dark" : "light");
+      } catch {
+        // `catch {` のようにエラーの変数を省略できる（使わないため）。表示の切り替え自体はできているので何もしない
+      }
     });
   });
 </script>
