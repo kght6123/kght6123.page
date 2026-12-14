@@ -1,0 +1,27 @@
+---
+// 記事カードを、画面幅に合わせて 1〜3 列のグリッドで並べるコンポーネント
+
+import PostCard from "./PostCard.astro";
+import type { Post } from "../lib/posts";
+
+interface Props {
+  posts: Post[];
+  headingLevel?: "h2" | "h3";
+  // 先頭から何枚の画像を eager（すぐ読み込む）にするか
+  eagerCount?: number;
+}
+
+const { posts, headingLevel = "h3", eagerCount = 0 } = Astro.props;
+---
+
+<ul class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+  {/* map の 2 番目の引数 index は、配列の何番目か（0 から数える） */}
+  {
+    posts.map((post, index) => (
+      <li>
+        {/* index が eagerCount より小さいカードだけ eager にする */}
+        <PostCard post={post} headingLevel={headingLevel} eager={index < eagerCount} />
+      </li>
+    ))
+  }
+</ul>

@@ -1,0 +1,56 @@
+---
+// 画面上部のヘッダー（サイト名・ナビゲーション・表示モード切り替え）
+
+import ThemeToggle from "./ThemeToggle.astro";
+import { NAV_ITEMS, SITE } from "../lib/site";
+
+// Astro.url は今表示しているページの URL オブジェクト。pathname は "/blog/2/" のようなパス部分
+const currentPath = Astro.url.pathname;
+
+// ナビの項目が「今いるページ」かどうかを判定する関数
+const isCurrent = (href: string): boolean =>
+  // ホーム "/" は完全一致、それ以外（"/blog/" など）は前方一致（startsWith）で判定する
+  href === "/" ? currentPath === "/" : currentPath.startsWith(href);
+---
+
+{/* sticky と top-0 で、スクロールしても上部に貼り付く。backdrop-blur で背景をぼかす */}
+<header class="sticky top-0 z-20 border-b border-stone-200/80 bg-stone-50/85 backdrop-blur dark:border-stone-800/80 dark:bg-stone-950/85">
+  {/* flex-wrap で、スマホのように幅が足りないときはナビを次の行に折り返す */}
+  <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 sm:px-6 sm:py-3">
+    {/* サイト名はトップページへのリンク */}
+    <a href="/" class="flex items-center gap-2 text-lg font-bold text-stone-900 dark:text-stone-50">
+      {/* アイコン画像と、波かっこで埋め込んだサイト名 */}
+      <img src="/icon.png" alt="" width="32" height="32" class="size-8 rounded-full" />
+      <span>{SITE.name}</span>
+    </a>
+    {/* 右側のまとまり（ナビと切り替えボタン） */}
+    <div class="flex items-center gap-1 sm:gap-2">
+      {/* nav 要素はナビゲーション。aria-label で読み上げ用の名前を付ける */}
+      <nav aria-label="メインメニュー">
+        <ul class="flex items-center gap-0.5 text-sm font-bold sm:gap-1">
+          {/* NAV_ITEMS の項目ごとに li とリンクを作る */}
+          {
+            NAV_ITEMS.map((item) => (
+              <li>
+                {/* aria-current 属性に page を入れると、読み上げソフトに「今いるページ」だと伝える。undefined なら属性自体を出さない */}
+                {/* class:list の配列の中のオブジェクトは、値が true のキーだけがクラスになる（今いるページだけ色を変える） */}
+                <a
+                  href={item.href}
+                  aria-current={isCurrent(item.href) ? "page" : undefined}
+                  class:list={[
+                    "rounded-full px-2.5 py-2 transition sm:px-3 hover:bg-stone-200 dark:hover:bg-stone-800",
+                    { "text-brand-700 dark:text-brand-300": isCurrent(item.href) },
+                  ]}
+                >
+                  {item.label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+      {/* 自作コンポーネントは、属性がなければ自己終了タグで呼び出せる */}
+      <ThemeToggle />
+    </div>
+  </div>
+</header>

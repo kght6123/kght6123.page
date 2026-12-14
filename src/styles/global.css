@@ -1,0 +1,95 @@
+/* サイト全体のスタイル。Tailwind CSS v4 の入口になるファイル（BaseLayout.astro で import している） */
+
+/* `@import "tailwindcss";` は Tailwind の全機能（リセット CSS・テーマ変数・ユーティリティクラス）を読み込む命令 */
+@import "tailwindcss";
+
+/* `@plugin "パッケージ名";` は Tailwind v4 でプラグインを有効にする命令。typography は記事本文用の `prose` クラスを追加する */
+@plugin "@tailwindcss/typography";
+
+/* `@custom-variant 名前 (セレクター);` は独自のバリアント（`dark:` のような接頭辞）を定義する命令
+   `&` はクラスを付けた要素自身、`:where(.dark, .dark *)` は「.dark が付いた要素か、その子孫」を表す
+   これで `dark:bg-stone-900` が「html に dark クラスがあるとき」だけ効くようになる（OS 設定ではなくクラスで切り替え） */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* `@theme { ... }` は Tailwind のデザイントークン（CSS 変数）を上書き・追加する命令
+   `--font-sans` を変えると `font-sans` クラスと既定の本文フォントが、`--font-mono` を変えると `font-mono` とコードのフォントが変わる */
+@theme {
+  /* 本文用の丸ゴシック。読み込めなかったときのために、カンマ区切りで代わりのフォントを並べる */
+  --font-sans: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  /* コード用の等幅フォント（fontsource-variable のフォント名は末尾に Variable が付く） */
+  --font-mono: "M PLUS 1 Code Variable", "M PLUS 1 Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* `--color-名前-番号` で独自の色を追加すると、`bg-brand-500` のようなクラスが使えるようになる。oklch(明るさ 彩度 色相) は色の指定方法 */
+  --color-brand-50: oklch(0.97 0.02 175);
+  --color-brand-100: oklch(0.94 0.04 175);
+  --color-brand-300: oklch(0.83 0.09 175);
+  --color-brand-400: oklch(0.75 0.11 175);
+  --color-brand-500: oklch(0.66 0.11 178);
+  --color-brand-600: oklch(0.56 0.1 180);
+  --color-brand-700: oklch(0.47 0.08 182);
+  --color-brand-900: oklch(0.3 0.05 185);
+}
+
+/* `@layer base { ... }` は「基本スタイルの層」に書く指定。ユーティリティクラスより優先度が低くなるので、クラスで上書きできる */
+@layer base {
+  /* html 要素の設定。color-scheme でスクロールバーやフォーム部品の色も明暗に合わせる */
+  html {
+    color-scheme: light;
+    /* ページ内リンクでなめらかにスクロールする */
+    scroll-behavior: smooth;
+  }
+
+  /* `html.dark` は「dark クラスが付いた html」を指すセレクター */
+  html.dark {
+    color-scheme: dark;
+  }
+
+  /* `@apply クラス名...;` は Tailwind のユーティリティクラスの中身を、この場所に展開する命令 */
+  body {
+    @apply bg-stone-50 font-sans text-stone-800 antialiased dark:bg-stone-950 dark:text-stone-200;
+    /* 日本語の行間をゆったりさせる */
+    line-height: 1.8;
+  }
+
+  /* `:focus-visible` はキーボード操作などでフォーカスが当たったときだけ一致する疑似クラス */
+  :focus-visible {
+    /* outline は要素の外側に描く線。var(--color-brand-500) は @theme で作った CSS 変数を参照している */
+    outline: 3px solid var(--color-brand-500);
+    outline-offset: 3px;
+    border-radius: 0.25rem;
+  }
+
+  /* `@media (条件) { ... }` は条件に合うときだけ中のスタイルを使う。ここは「動きを減らしたい」設定の人向け */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+/* 記事本文（`prose` クラスの中）に追加する調整。`@layer components` はコンポーネント用の層 */
+@layer components {
+  /* 本文中の画像は、親の幅を超えないように縮め、縦横比を保つ */
+  .prose img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.5rem;
+  }
+
+  /* 埋め込みのスライドや動画（iframe）もはみ出さないようにする */
+  .prose iframe {
+    max-width: 100%;
+  }
+
+  /* 長いコードは横スクロールにする */
+  .prose pre {
+    overflow-x: auto;
+  }
+
+  /* 表が画面幅を超えるときは表だけ横スクロールさせる */
+  .prose table {
+    display: block;
+    overflow-x: auto;
+  }
+
+  /* 本文中のリンク色は、記事ページの prose-a: クラス（typography の修飾子）で指定している */
+}

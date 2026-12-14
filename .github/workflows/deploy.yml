@@ -1,0 +1,184 @@
+# GitHub Actions のワークフロー定義。YAML 形式で「いつ・どこで・何を実行するか」を書く
+# YAML では `キー: 値` で設定を書き、行頭の字下げ（スペース 2 つ）で入れ子を表す。`#` から行末まではコメント
+
+# name はワークフローの表示名（Actions タブに出る）
+name: Build and deploy
+
+# `on:` はワークフローを動かすきっかけ（イベント）の一覧
+on:
+  # プルリクエストが作られたり更新されたりしたとき。branches は「マージ先が master のもの」に絞る
+  pull_request:
+    # `[a, b]` は YAML の配列の短い書き方
+    branches: [master]
+  # master ブランチに push（マージ）されたとき
+  push:
+    branches: [master]
+  # Actions タブのボタンから手動で実行できるようにする
+  workflow_dispatch:
+
+# permissions は、このワークフローに渡す GITHUB_TOKEN の権限。必要最小限にする
+permissions:
+  # リポジトリの中身は読むだけ
+  contents: read
+  # プレビュー URL を PR にコメントするための書き込み権限
+  pull-requests: write
+  # Firebase のアクションがチェック結果を書き込むための権限
+  checks: write
+
+# concurrency は同時実行の制御。同じグループのワークフローが新しく動いたら、古い方を取り消す
+concurrency:
+  # `${{ 式 }}` は GitHub Actions の式。github.workflow はワークフロー名、github.ref はブランチなどの参照名
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# jobs は実行する仕事（ジョブ）の一覧。ジョブは別々の仮想マシンで動く
+jobs:
+  # ジョブの ID（自由に名前を付けられる）。ここではビルドとチェック
+  build:
+    name: Build
+    # runs-on は使う仮想マシンの種類。ubuntu-latest は最新の Ubuntu
+    runs-on: ubuntu-latest
+    # steps は上から順に実行する手順の配列。`- ` で始まる行が配列の 1 要素
+    steps:
+      # uses は公開されているアクション（部品）を使う指定。`@v7` はそのアクションのバージョン
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Node.js をインストールする。with でアクションに引数を渡す
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # run はシェルのコマンドを実行する。package-lock.json があれば npm ci（ロックファイルどおりに入れる）、なければ npm install
+      - name: Install dependencies
+        run: |
+          # `|` を付けると、次の行からの字下げした部分が複数行の文字列（シェルスクリプト）になる
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      # Astro でサイトをビルドする（dist フォルダができる）
+      - name: Build
+        run: npm run build
+
+      # 旧サイトの URL がすべて作られているかを確かめる。足りなければここで失敗する
+      - name: Check URLs
+        run: npm run check:urls
+
+      # 作られた package-lock.json を成果物（artifact）として保存する。あとでダウンロードしてコミットできる
+      - name: Upload package-lock.json
+        uses: actions/upload-artifact@v7
+        with:
+          name: package-lock
+          path: package-lock.json
+          # ファイルがなくても失敗にしない
+          if-no-files-found: ignore
+
+      # `if:` はその手順を実行する条件。github.event_name はきっかけになったイベント名（ここでは PR のときだけ）
+      - name: Install Playwright Chromium
+        if: github.event_name == 'pull_request'
+        # --with-deps は、ブラウザを動かすのに必要な OS のライブラリもまとめて入れる
+        run: npx playwright install --with-deps chromium
+
+      - name: Take screenshots
+        if: github.event_name == 'pull_request'
+        run: npm run screenshot
+
+      - name: Upload screenshots
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: warn
+
+      # ビルド結果をデプロイ用のジョブに渡すため、成果物として保存する（3 日で自動削除）
+      - name: Upload dist
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          retention-days: 3
+
+  # PR ごとのプレビュー環境（Firebase Hosting のプレビューチャンネル）にデプロイするジョブ
+  deploy-preview:
+    name: Deploy preview
+    # needs は「このジョブより先に終わっている必要があるジョブ」。build が成功してから動く
+    needs: build
+    # PR のときだけ、かつ PR の元が同じリポジトリのとき（フォークからの PR には秘密情報を渡さない）
+    # `&&` は「かつ」。github.event.pull_request.head.repo.full_name は PR 元のリポジトリ名
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    # env はこのジョブの中で使える環境変数。秘密情報（secrets）が登録済みかを 'true' / 'false' の文字列で持つ
+    # secrets.名前 はリポジトリの Settings → Secrets に登録した値。登録がなければ空文字になる
+    env:
+      HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KGHT6123_PAGE != '' }}
+    steps:
+      # firebase.json と .firebaserc を使うため、リポジトリも取り出す
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # build ジョブが保存した dist を、同じ dist フォルダに取り出す
+      - name: Download dist
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+
+      # env.HAS_SA で、上で作った環境変数を参照する。秘密情報が登録されているときだけデプロイする
+      - name: Deploy to Firebase Hosting preview channel
+        if: env.HAS_SA == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          # GitHub のトークン。PR にプレビュー URL をコメントするのに使う（自動で用意される）
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          # Firebase のサービスアカウントの JSON。リポジトリの Secrets にだけ保存する（ここには書かない）
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KGHT6123_PAGE }}
+          projectId: kght6123-page
+          # プレビュー URL の有効期限（7 日）
+          expires: 7d
+
+      # 秘密情報がないときは失敗にせず、お知らせだけ出す。`::notice::` は Actions の注釈を出す特別な書き方
+      - name: Skip preview deploy (secret not set)
+        if: env.HAS_SA != 'true'
+        run: echo "::notice::FIREBASE_SERVICE_ACCOUNT_KGHT6123_PAGE が未設定のため、プレビューへのデプロイをスキップしました。"
+
+  # 本番（https://kght6123.page）にデプロイするジョブ
+  deploy-live:
+    name: Deploy live
+    needs: build
+    # master への push か、master での手動実行のときだけ動く。`||` は「または」
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    # environment を指定すると、Settings → Environments で「承認が必要」などの保護をかけられる
+    environment:
+      name: production
+      url: https://kght6123.page
+    env:
+      HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KGHT6123_PAGE != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download dist
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+
+      - name: Deploy to Firebase Hosting (live)
+        if: env.HAS_SA == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KGHT6123_PAGE }}
+          projectId: kght6123-page
+          # channelId を live にすると、プレビューではなく本番のサイトに公開される
+          channelId: live
+
+      - name: Skip live deploy (secret not set)
+        if: env.HAS_SA != 'true'
+        run: echo "::notice::FIREBASE_SERVICE_ACCOUNT_KGHT6123_PAGE が未設定のため、本番へのデプロイをスキップしました。"

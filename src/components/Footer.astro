@@ -1,0 +1,43 @@
+---
+// 画面下部のフッター（コピーライト・外部リンク・RSS・プライバシーポリシー）
+
+import { LINKS, SITE } from "../lib/site";
+
+// new Date().getFullYear() で、ビルドした時点の西暦年を取得する
+const year = new Date().getFullYear();
+
+// フッターに並べるリンクの一覧。`rel` は外部サイトのときだけ付ける
+const footerLinks = [
+  { href: LINKS.x, label: "X", external: true },
+  { href: LINKS.github, label: "GitHub", external: true },
+  { href: "/rss.xml", label: "RSS", external: false },
+  { href: "/blog/privacy-policy/", label: "プライバシーポリシー", external: false },
+];
+---
+
+<footer class="mt-20 border-t border-stone-200 dark:border-stone-800">
+  {/* スマホでは縦並び（flex-col）、sm 以上では横並び（sm:flex-row）にする */}
+  <div class="mx-auto flex max-w-5xl flex-col items-center gap-4 px-4 py-10 text-sm text-stone-500 sm:flex-row sm:justify-between sm:px-6 dark:text-stone-400">
+    {/* &copy; は「©」記号を表す HTML の文字参照 */}
+    <p>&copy; {year} {SITE.author}（げぐはつ書房）</p>
+    {/* footerLinks を map でリンクの一覧に変換する */}
+    <ul class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+      {
+        footerLinks.map((link) => (
+          <li>
+            {/* 属性の値を undefined にすると、その属性は出力されない（内部リンクには target を付けない） */}
+            {/* 外部リンクは新しいタブで開き、rel 属性の noopener noreferrer で、開いた先から元のページを操作できないようにする */}
+            <a
+              href={link.href}
+              target={link.external ? "_blank" : undefined}
+              rel={link.external ? "noopener noreferrer" : undefined}
+              class="underline-offset-4 hover:text-brand-700 hover:underline dark:hover:text-brand-300"
+            >
+              {link.label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</footer>

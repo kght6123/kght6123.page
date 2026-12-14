@@ -1,0 +1,41 @@
+---
+// ライト／ダークの表示を切り替えるボタン。初期表示の明暗は BaseLayout の head 内のスクリプトで決めている
+// このコンポーネントは props を受け取らないので、スクリプト部分はコメントだけ
+---
+
+{/* data-theme-toggle は自作のデータ属性。下のスクリプトがこの属性を目印にボタンを探す */}
+<button
+  type="button"
+  data-theme-toggle
+  aria-label="ライト／ダークの表示を切り替える"
+  title="表示モードを切り替える"
+  class="inline-flex size-10 items-center justify-center rounded-full text-stone-600 transition hover:bg-stone-200 dark:text-stone-300 dark:hover:bg-stone-800"
+>
+  {/* 月のアイコン。dark:hidden で、ダーク表示中は隠す（押すとライトに戻ることを太陽で示すため） */}
+  <svg class="size-5 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
+  </svg>
+  {/* 太陽のアイコン。hidden で普段は隠し、dark:block でダーク表示中だけ出す */}
+  <svg class="hidden size-5 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="4"></circle>
+    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+  </svg>
+</button>
+
+{/* 属性のない script タグは、Astro がまとめて最適化（バンドル）し、ページに 1 回だけ読み込む */}
+<script>
+  // `document.querySelectorAll("セレクター")` は、条件に合う要素をすべて取得する（NodeList という配列に似たもの）
+  // `<HTMLButtonElement>` は「取れる要素はボタン」という型引数（ジェネリクス）
+  const buttons = document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]");
+
+  // forEach は配列（ここでは NodeList）の要素ごとに関数を実行する
+  buttons.forEach((button) => {
+    // addEventListener("click", 関数) で、クリックされたときに関数を実行する
+    button.addEventListener("click", () => {
+      // classList.toggle("dark") は dark クラスを付け外しし、付いた後なら true を返す
+      const isDark = document.documentElement.classList.toggle("dark");
+      // localStorage はブラウザに文字列を保存する仕組み。次に開いたときも同じ明暗にする
+      localStorage.setItem("theme", isDark ? "dark" : "light");
+    });
+  });
+</script>

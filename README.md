@@ -1,221 +1,97 @@
-# kght6123.page
+# kght6123.page（げぐはつぺーじ）
 
-nuxt.jsを使って Full-AMP のブログがマークダウンで作れるプロジェクト（コンテンツは個人ブログの内容が入ってます）
+kght6123（げぐはつ書房）の技術ブログ「げぐはつぺーじ」のソースコードです。
+[Astro](https://astro.build/) と Tailwind CSS v4 で作った静的サイトで、Firebase Hosting に公開しています。
 
-## Getting Started
+- 本番: https://kght6123.page
+- 記事: `src/content/posts/` の Markdown / MDX
 
-Please install volta!!!
+## 必要なもの
 
-https://volta.sh
+- Node.js 22.12 以上（CI は Node.js 24 で動かしています）
 
-## Initial Setup
+## コマンド
 
-```bash
-# firebaseにログイン
-npm run login # 表示されたURLをブラウザで開いて、FirebaseのプロジェクトにアクセスできるGoogleアカウントでログインする
-# インストール
-npm i
-# 開発モードでローカル起動
-npm run dev
-# Firebaseでローカル起動
-npm run serve
-# Firebaseにデプロイ
-npm run deploy
+| コマンド | 内容 |
+| --- | --- |
+| `npm install` | 依存パッケージをインストールする |
+| `npm run dev` | 開発サーバーを起動する（http://localhost:4321） |
+| `npm run build` | `dist/` に静的サイトをビルドする |
+| `npm run preview` | ビルド結果をローカルで確認する |
+| `npm run check:urls` | 旧サイトと同じ URL のページがすべて `dist/` にあるか確かめる（ビルド後に実行） |
+| `npm run screenshot` | Playwright でトップ・記事一覧・記事・About のスクリーンショットを `screenshots/` に保存する（ビルド後に実行。初回は `npx playwright install chromium` が必要） |
+| `npm run deploy` | ビルドして、手元から Firebase Hosting の本番に直接デプロイする（通常は CI を使う） |
+
+## フォルダ構成
+
+```text
+.
+├── astro.config.mjs        # Astro の設定（サイト URL、統合、Tailwind）
+├── firebase.json           # Firebase Hosting の設定（dist を公開、キャッシュ設定）
+├── .firebaserc             # Firebase のプロジェクト ID（kght6123-page）
+├── public/                 # そのまま配信するファイル（アイコン、記事本文の画像）
+├── scripts/
+│   ├── expected-slugs.txt  # 旧サイトの記事 URL（スラッグ）の一覧
+│   ├── check-urls.mjs      # URL の確認スクリプト
+│   └── screenshot.mjs      # スクリーンショット撮影スクリプト
+├── src/
+│   ├── content.config.ts   # 記事コレクションの定義（frontmatter の型、URL のスラッグ）
+│   ├── content/posts/      # 記事（Markdown / MDX）とアイキャッチ画像
+│   ├── lib/                # 日付の処理、記事の取得、サイトの定数
+│   ├── layouts/            # 全ページ共通のレイアウト
+│   ├── components/         # ヘッダー、フッター、記事カードなどの部品
+│   ├── pages/              # ページ（ファイルの場所がそのまま URL になる）
+│   └── styles/global.css   # Tailwind CSS の入口
+├── docs/READING_GUIDE.md   # コードを読む順番と、記号・構文の早見表
+└── .github/workflows/deploy.yml  # ビルドとデプロイの自動化
 ```
 
-## Road Map
+コードの読み方は [docs/READING_GUIDE.md](docs/READING_GUIDE.md) にまとめています。
 
-- [x] 画像の差し替えと Hosting へ追加
-- [x] アイキャッチ画像の表示
-- [x] 全体の meta タグの見直しとページ別の設定
-- [x] プロフィールページの作成
-- [x] PC 向けにレイアウト調整
-- [x] 過去記事（Markdown）を移行
-- [ ] ライトモードに対応（現在はダークモード）
-- [ ] ストラクチャードデータに対応 https://developers.google.com/search/docs/data-types/article
-- [ ] Google アナリティクスを設定
-- [ ] Ads を設定
-- [ ] ソースコードの整理と見直し
-- [ ] 全文検索をできるようにする？？（amp-script？）
+## URL について
 
-## 注意
+旧サイトと同じ URL を保っています。
 
-2021/8/12 現在、` "@nuxtjs/amp": "^0.3.0",` の upgrade は禁止、 tailwindcss が効かなくなる
+- `/` トップ
+- `/blog/`、`/blog/2/` … 記事一覧（1 ページ 6 件）
+- `/blog/<スラッグ>/` 記事（スラッグはファイル名を github-slugger で変換したもの）
+- `/about/` About
 
-## WordPress から移行するメモ
+ビルドのたびに CI で `npm run check:urls` を実行し、`scripts/expected-slugs.txt` の URL がすべて作られているか確かめています。
+記事を追加・改名したときは、新しいスラッグを `expected-slugs.txt` に追記してください（改名すると URL が変わるので注意）。
 
-https://github.com/lonekorean/wordpress-export-to-markdown
+## デプロイのしくみ
 
-```sh
-npx wordpress-export-to-markdown --input "slerse.WordPress.2022-05-26.xml" --output "slerse-md" --post-folders false --include-other-types true
-```
+`.github/workflows/deploy.yml` で、GitHub Actions が次のように動きます。
 
-画像を置換する
+1. **build ジョブ**（PR と master への push で毎回）
+   - 依存パッケージのインストール → `npm run build` → `npm run check:urls`
+   - `package-lock.json` がまだリポジトリにない場合は、CI で作られたものを成果物「package-lock」として保存します。ダウンロードしてコミットすると、以降は `npm ci` で同じバージョンが使われます。
+   - PR のときは Playwright でスクリーンショットを撮り、成果物「screenshots」として保存します。
+2. **deploy-preview ジョブ**（PR のとき）
+   - Firebase Hosting のプレビューチャンネルにデプロイし、プレビュー URL を PR にコメントします（7 日で期限切れ）。
+3. **deploy-live ジョブ**（master に push / マージされたとき、または master で手動実行したとき）
+   - Firebase Hosting の本番（live チャンネル）にデプロイします。
+   - **master にマージすると、そのまま本番に公開されます。**
 
-!\[\]\(images\/(.+\.jpg)|(.+\.png)\)
+Secrets が未設定のあいだは、デプロイの手順はスキップされます（ジョブは失敗しません）。
 
-<amp-img src="/images/posts/sier-se/$1" layout="intrinsic" width="2511" height="1137" class="block"></amp-img>
+## 最初に一度だけ必要な設定
 
-content/posts/過去ブログ
+1. **Firebase のサービスアカウントを作る**
+   - 手元で `npx firebase-tools login` したあと、`npx firebase-tools init hosting:github` を実行すると、サービスアカウントの作成と GitHub Secrets への登録をまとめて行えます。
+     - 途中で GitHub のワークフローファイルを作るか聞かれたら「作らない（No）」を選んでください（このリポジトリにはすでにあります）。
+     - 作られた Secret の名前が `FIREBASE_SERVICE_ACCOUNT_KGHT6123_PAGE` であることを確認してください。
+   - または、Google Cloud コンソールの「IAM と管理 → サービスアカウント」で、Firebase Hosting 管理者などの権限を持つサービスアカウントを作り、JSON キーを発行します。
+2. **GitHub Secrets に登録する**
+   - リポジトリの Settings → Secrets and variables → Actions → New repository secret
+   - 名前: `FIREBASE_SERVICE_ACCOUNT_KGHT6123_PAGE`
+   - 値: サービスアカウントの JSON の中身すべて
+   - JSON キーはリポジトリにコミットしないでください。
+3. **（任意）本番デプロイに承認を付ける**
+   - Settings → Environments → `production` を開き、「Required reviewers」に自分を追加すると、本番デプロイの前に承認が必要になります。
 
+## デザインについて
 
-
-## Project 構築時のメモ
-
-```sh
-~/develop % yarn create nuxt-app kght6123.page
-yarn create v1.19.2
-[1/4] Resolving packages...
-[2/4] Fetching packages...
-[3/4] Linking dependencies...
-[4/4] Building fresh packages...
-success Installed "create-nuxt-app@3.2.0" with binaries:
-      - create-nuxt-app
-
-create-nuxt-app v3.2.0
-✨  Generating Nuxt.js project in kght6123.page
-? Project name: kght6123.page
-? Programming language: JavaScript
-? Package manager: Yarn
-? UI framework: Tailwind CSS
-? Nuxt.js modules: Progressive Web App (PWA), Content
-? Linting tools: Prettier
-? Testing framework: None
-? Rendering mode: Universal (SSR / SSG)
-? Deployment target: Static (Static/JAMStack hosting)
-? Development tools: jsconfig.json (Recommended for VS Code if you're not using typescript)
-```
-
-「Static/JAMStack hosting」とは？
-https://github.com/nuxt/create-nuxt-app
-
-「Nuxt AMP Module」とは？
-https://github.com/nuxt-community/amp-module
-
-```sh
-yarn add @nuxtjs/amp
-# nuxt.config.jsのmoduleに追加する
-yarn dev # 動作確認
-yarn generate # 静的ファイル作成
-```
-
-firebase に新しいプロジェクトを作成(kght6123.page)
-
-```sh
-yarn global add firebase-tools
-echo "export PATH=\"\$PATH:\`yarn global bin\`\"" >> ~/.zshrc
-source ~/.zshrc
-firebase login # 表示されたURLをブラウザで開いて、FirebaseのプロジェクトにアクセスできるGoogleアカウントでログインする
-firebase init
-# Hostingを選択する
-# Firebaseプロジェクトを選択する（あらかじめ作っておいたので、既存のFirebaseぷろじぇくとから選ぶ「 Use an existing project」をせんたく
-#
-~/develop/kght6123.page % firebase init
-
-     ######## #### ########  ######## ########     ###     ######  ########
-     ##        ##  ##     ## ##       ##     ##  ##   ##  ##       ##
-     ######    ##  ########  ######   ########  #########  ######  ######
-     ##        ##  ##    ##  ##       ##     ## ##     ##       ## ##
-     ##       #### ##     ## ######## ########  ##     ##  ######  ########
-
-You're about to initialize a Firebase project in this directory:
-
-  /home/kght6123/develop/kght6123.page
-
-? Which Firebase CLI features do you want to set up for this folder? Press Space to select features, then Enter to confi
-rm your choices. Hosting: Configure and deploy Firebase Hosting sites
-
-=== Project Setup
-
-First, let's associate this project directory with a Firebase project.
-You can create multiple project aliases by running firebase use --add,
-but for now we'll just set up a default project.
-
-? Please select an option: Use an existing project
-? Select a default Firebase project for this directory: kght6123-page (kght6123-page)
-i  Using project kght6123-page (kght6123-page)
-
-=== Hosting Setup
-
-Your public directory is the folder (relative to your project directory) that
-will contain Hosting assets to be uploaded with firebase deploy. If you
-have a build process for your assets, use your build's output directory.
-
-? What do you want to use as your public directory? dist
-? Configure as a single-page app (rewrite all urls to /index.html)? No
-✔  Wrote dist/404.html
-? File dist/index.html already exists. Overwrite? No
-i  Skipping write of dist/index.html
-
-i  Writing configuration info to firebase.json...
-i  Writing project information to .firebaserc...
-
-✔  Firebase initialization complete!
-# デプロイする！
-firebase deploy
-Hosting URL: https://kght6123-page.web.app
-# さいごに表示されるHosting URLにブラウザでアクセス！
-```
-
-Google Domains で購入したドメインでアクセスできるようにする
-
-Firebase Console の Hosting を開いて、カスタムドメインを追加をクリック
-
-購入したドメイン（kght6123.page）を入力する、「次へ」をクリック
-
-「クイックセットアップ」になっていることを確認して「終了」
-
-Google Domains を表示して、ひとつの A レコードに IP アドレス（２つ）を追加する
-
-（カスタムドメインのステータスが「設定が必要です」になっているので、「表示」をクリックすると IP アドレスが表示される）
-
-## AMP Validator
-
-https://validator.amp.dev/#url=https%3A%2F%2Fkght6123.page%2F
-
-## AMP Documentation
-
-https://amp.dev/documentation/?format=websites
-
-## AMP ads
-
-```
-<amp-ad width="300" height="250"
-  type="adsense"
-  data-ad-client="ca-pub-????????"
-  data-ad-slot="???????">
-</amp-ad>
-```
-
-## AMP Access
-
-ログインとかサブスクリプション型のコンテンツとか、支払いとかできるみたい
-https://github.com/ampproject/amphtml/blob/master/extensions/amp-access/amp-access.md
-
-## AMP Form
-
-https://amp.dev/documentation/components/amp-form/
-
-## amp-google-document-embed
-
-https://amp.dev/documentation/components/amp-google-document-embed/
-
-## amp-layout
-
-https://amp.dev/documentation/components/amp-layout/
-
-## amp-live-list
-
-https://amp.dev/documentation/components/amp-live-list/
-
-## amp-next-page
-
-https://amp.dev/documentation/components/amp-next-page/
-
-## amp-pan-zoom
-
-https://amp.dev/documentation/components/amp-pan-zoom/
-
-## amp-recaptcha-input
-
-https://amp.dev/documentation/components/amp-recaptcha-input
+デザインとコードは、このリポジトリのために一から書いたオリジナルです（UI ライブラリのテンプレートは使っていません）。
+フォントは本文に M PLUS Rounded 1c、コードに M PLUS 1 Code を使っています（fontsource で同梱）。
