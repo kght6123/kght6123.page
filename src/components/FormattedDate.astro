@@ -1,0 +1,21 @@
+---
+// 上下の「ハイフン 3 つ（コードフェンス）」で囲まれた部分は「コンポーネントスクリプト（frontmatter）」。ビルド時にサーバー側で 1 回だけ実行される JavaScript/TypeScript
+// ここで作った変数は、下の HTML 部分（テンプレート）で `{変数}` と書いて使える
+
+// 日付の表示用関数を読み込む。`../lib/date` は 1 つ上のフォルダ（src）の lib/date.ts
+import { formatPostDate, toIsoDate } from "../lib/date";
+
+// `interface Props { ... }` は、このコンポーネントが受け取る属性（props）の型を宣言する TypeScript の構文
+interface Props {
+  // date 属性は Date 型
+  date: Date;
+}
+
+// Astro.props には、呼び出し側が `<FormattedDate date={...} />` と渡した属性がオブジェクトで入っている
+// `const { date } = ...` は分割代入で、date プロパティだけを取り出す
+const { date } = Astro.props;
+---
+
+{/* 波かっこの中を「スラッシュ＋アスタリスク」で始めて「アスタリスク＋スラッシュ」で閉じるのが、テンプレート部分のコメントの書き方（JSX と同じ）。出力される HTML には残らない */}
+{/* 「datetime=波かっこ」のように属性の値を波かっこで囲むと、JavaScript の式の結果が属性値になる */}
+<time datetime={toIsoDate(date)}>{formatPostDate(date)}</time>

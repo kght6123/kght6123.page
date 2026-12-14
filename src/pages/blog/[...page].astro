@@ -1,0 +1,45 @@
+---
+// 記事一覧のページ。ファイル名の `[...page]` は「残りのパス全部」を受け取る動的ルート（レストパラメーター）
+// page が undefined のとき "/blog/"、"2" のとき "/blog/2/" … のようにページが作られる
+
+// GetStaticPaths は getStaticPaths 関数の型、Page はページ分割された 1 ページ分のデータの型
+import type { GetStaticPaths, Page } from "astro";
+import Pagination from "../../components/Pagination.astro";
+import PostGrid from "../../components/PostGrid.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getArticles } from "../../lib/posts";
+import type { Post } from "../../lib/posts";
+import { SITE } from "../../lib/site";
+
+// `export const getStaticPaths = (async (...) => { ... }) satisfies GetStaticPaths;`
+// getStaticPaths は、ビルド時に「どの URL のページを作るか」を Astro に教える特別な関数（静的サイトでは必須）
+// 引数の `{ paginate }` は Astro が渡してくれるページ分割用の関数
+// `satisfies 型` は「この値が型に合っているか検査するが、値の型そのものは変えない」TypeScript の演算子
+export const getStaticPaths = (async ({ paginate }) => {
+  const articles = await getArticles();
+  // paginate(配列, { pageSize }) は、配列を pageSize 件ずつに分けて、各ページの params と props を作って返す
+  return paginate(articles, { pageSize: SITE.pageSize });
+}) satisfies GetStaticPaths;
+
+interface Props {
+  // paginate が渡す page。Page<Post> は「Post を要素に持つ 1 ページ分」の型
+  page: Page<Post>;
+}
+
+const { page } = Astro.props;
+// 2 ページ目以降はタイトルにページ番号を付ける
+const title = page.currentPage === 1 ? "記事一覧" : `記事一覧（${page.currentPage} ページ目）`;
+---
+
+<BaseLayout title={title} description={`${SITE.name}の記事一覧です。`}>
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold text-stone-900 dark:text-stone-50">記事一覧</h1>
+    {/* page.total は全件数、page.lastPage は最後のページ番号 */}
+    <p class="mt-2 text-sm text-stone-500 dark:text-stone-400">
+      全 {page.total} 件（{page.currentPage} / {page.lastPage} ページ）
+    </p>
+  </header>
+  {/* page.data に、このページに並べる記事（最大 6 件）が入っている */}
+  <PostGrid posts={page.data} headingLevel="h2" eagerCount={3} />
+  <Pagination currentPage={page.currentPage} lastPage={page.lastPage} baseUrl="/blog/" />
+</BaseLayout>

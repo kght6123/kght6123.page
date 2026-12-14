@@ -1,0 +1,21 @@
+---
+// ページが見つからないときに表示するページ。ビルドすると dist/404.html になり、Firebase Hosting が自動で使う
+
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="ページが見つかりません" description="お探しのページは見つかりませんでした。">
+  {/* 中央寄せの案内。text-center で文字を中央にそろえる */}
+  <section class="mx-auto max-w-xl py-16 text-center">
+    <p class="text-6xl font-bold text-brand-500">404</p>
+    {/* ページの見出しと説明 */}
+    <h1 class="mt-4 text-2xl font-bold text-stone-900 dark:text-stone-50">ページが見つかりません</h1>
+    <p class="mt-4 text-stone-600 dark:text-stone-300">URL が間違っているか、ページが移動または削除された可能性があります。</p>
+    {/* ホームと記事一覧へ戻るリンクを横に並べる */}
+    {/* 白い文字のボタンは、コントラストを保つため背景を brand-700（ホバー時は brand-900）にする */}
+    <div class="mt-8 flex flex-wrap justify-center gap-3">
+      <a href="/" class="rounded-full bg-brand-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-900">ホームへ戻る</a>
+      <a href="/blog/" class="rounded-full border border-stone-300 px-5 py-2.5 text-sm font-bold transition hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800">記事一覧へ</a>
+    </div>
+  </section>
+</BaseLayout>

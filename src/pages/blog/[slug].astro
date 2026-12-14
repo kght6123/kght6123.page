@@ -1,0 +1,140 @@
+---
+// 記事 1 件のページ。ファイル名の `[slug]` は動的ルートのパラメーターで、"/blog/○○/" の ○○ の部分になる
+
+import { Image, getImage } from "astro:assets";
+// render はエントリーの Markdown/MDX を HTML に変換し、<Content /> コンポーネントとして返す関数
+import { render } from "astro:content";
+import type { GetStaticPaths } from "astro";
+import CategoryBadge from "../../components/CategoryBadge.astro";
+import FormattedDate from "../../components/FormattedDate.astro";
+import TagList from "../../components/TagList.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getAllPosts, getArticles, isArticle, postUrl } from "../../lib/posts";
+import type { Post } from "../../lib/posts";
+
+export const getStaticPaths = (async () => {
+  // About やプライバシーポリシーも含めた全エントリー（それぞれのページを作るため）
+  const allPosts = await getAllPosts();
+  // 前後の記事リンク用に、記事だけを新しい順で並べたもの
+  const articles = await getArticles();
+
+  // map で 1 件ごとに「params（URL の部分）と props（ページに渡すデータ）」の組を作る
+  return allPosts.map((post) => {
+    // findIndex は条件に合う最初の要素の番号を返す（見つからなければ -1）
+    const index = articles.findIndex((article) => article.id === post.id);
+    // 記事でないページ（index が -1）は前後リンクなし。新しい順なので、1 つ前が「新しい記事」
+    // `配列[番号]` は範囲外だと undefined になる
+    const newer = index > 0 ? articles[index - 1] : undefined;
+    const older = index >= 0 ? articles[index + 1] : undefined;
+    // `{ slug: post.id }` の slug はファイル名の [slug] と同じ名前にする
+    // `{ post, newer, older }` は `{ post: post, newer: newer, older: older }` の省略記法
+    return { params: { slug: post.id }, props: { post, newer, older } };
+  });
+}) satisfies GetStaticPaths;
+
+interface Props {
+  post: Post;
+  // `Post | undefined` は「Post か undefined」
+  newer: Post | undefined;
+  older: Post | undefined;
+}
+
+const { post, newer, older } = Astro.props;
+// render(post) は Promise を返すので await で待ち、結果のオブジェクトから Content を取り出す
+const { Content } = await render(post);
+const { title, description, image, author, authorImage, category, date, tags } = post.data;
+
+// OGP 用に、ヒーロー画像から幅 1200px の JPEG を作る。getImage は <Image> と同じ変換を関数として行う
+// `image ? A : undefined` で、画像がない記事では何もしない
+const ogImage = image ? await getImage({ src: image, width: 1200, format: "jpeg" }) : undefined;
+---
+
+{/* ogImage があれば、その src（変換後の画像のパス）を渡す。?. はオプショナルチェーンで、左が undefined なら undefined を返す */}
+{/* 2 つの縦棒（または）は、左が空文字のときに右の title を使うための演算子 */}
+<BaseLayout title={title} description={description || title} ogImage={ogImage?.src} ogType="article" publishedTime={date}>
+  {/* article 要素で、記事の見出しから本文までを 1 つにまとめる */}
+  <article class="mx-auto max-w-3xl">
+    {/* header 要素は記事の見出し部分（カテゴリー・タイトル・著者・日付・タグ）をまとめる */}
+    <header class="mb-8">
+      <div class="mb-4 flex flex-wrap items-center gap-3">
+        <CategoryBadge category={category} />
+      </div>
+      {/* 記事のタイトル。ページの中で h1 は 1 つだけにする */}
+      <h1 class="text-3xl leading-tight font-bold text-stone-900 sm:text-4xl dark:text-stone-50">{title}</h1>
+      {/* 著者アイコン・著者名・投稿日を横に並べる */}
+      <div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-stone-500 dark:text-stone-400">
+        <span class="flex items-center gap-2">
+          {/* authorImage は frontmatter の値（public フォルダのパス）。alt を空にするのは、隣に名前があるため */}
+          <img src={authorImage} alt="" width="32" height="32" class="size-8 rounded-full" />
+          <span class="font-bold text-stone-700 dark:text-stone-200">{author}</span>
+        </span>
+        <FormattedDate date={date} />
+      </div>
+      {/* tags は null や undefined のこともあるので、?? で空の配列に置き換えてから渡す */}
+      <div class="mt-4">
+        <TagList tags={tags ?? []} />
+      </div>
+    </header>
+
+    {/* ヒーロー画像（アイキャッチ）。image がある記事だけ出す */}
+    {
+      image && (
+        <figure class="mb-10 overflow-hidden rounded-2xl bg-stone-100 dark:bg-stone-800">
+          {/* 最初に見える大きな画像なので eager で読み込み、fetchpriority で優先度を上げる */}
+          {/* widths の幅ごとに webp 画像が作られ、sizes の条件からブラウザがちょうど良い幅を選ぶ */}
+          <Image
+            src={image}
+            alt=""
+            widths={[480, 768, 1024, 1536]}
+            sizes="(min-width: 768px) 768px, 100vw"
+            format="webp"
+            loading="eager"
+            fetchpriority="high"
+            class="h-auto w-full"
+          />
+        </figure>
+      )
+    }
+
+    {/* prose は typography プラグインのクラスで、Markdown から作った HTML に読みやすい余白や文字サイズを付ける */}
+    {/* dark:prose-invert はダーク表示のときに色を反転させる。max-w-none で prose の幅制限を外し、親の幅に合わせる */}
+    {/* prose-a: のような修飾子を付けると、本文中の特定の要素（ここでは a リンク）だけにクラスを当てられる */}
+    <div class="prose prose-stone max-w-none dark:prose-invert prose-headings:scroll-mt-24 prose-a:text-brand-700 dark:prose-a:text-brand-300">
+      {/* Content は記事本文のコンポーネント。自己終了タグで呼び出すと本文の HTML が出力される */}
+      <Content />
+    </div>
+  </article>
+
+  {/* 記事ページのときだけ、前後の記事へのリンクを出す */}
+  {
+    isArticle(post) && (newer || older) && (
+      <nav aria-label="前後の記事" class="mx-auto mt-16 grid max-w-3xl gap-4 sm:grid-cols-2">
+        {/* 古い記事があればリンク、なければ空の div で左の枠を埋めて、新しい記事を右側にそろえる */}
+        {older ? (
+          <a
+            href={postUrl(older)}
+            rel="prev"
+            class="rounded-2xl border border-stone-200 p-5 transition hover:border-brand-400 hover:bg-white dark:border-stone-800 dark:hover:bg-stone-900"
+          >
+            {/* span を block にして、ラベルとタイトルを 2 行に分ける */}
+            <span class="text-xs font-bold text-stone-500 dark:text-stone-400">← 前の記事</span>
+            <span class="mt-1 block font-bold text-stone-900 dark:text-stone-50">{older.data.title}</span>
+          </a>
+        ) : (
+          <div aria-hidden="true"></div>
+        )}
+        {/* 新しい記事があるときだけ右側にリンクを出す */}
+        {newer && (
+          <a
+            href={postUrl(newer)}
+            rel="next"
+            class="rounded-2xl border border-stone-200 p-5 text-right transition hover:border-brand-400 hover:bg-white dark:border-stone-800 dark:hover:bg-stone-900"
+          >
+            <span class="text-xs font-bold text-stone-500 dark:text-stone-400">次の記事 →</span>
+            <span class="mt-1 block font-bold text-stone-900 dark:text-stone-50">{newer.data.title}</span>
+          </a>
+        )}
+      </nav>
+    )
+  }
+</BaseLayout>

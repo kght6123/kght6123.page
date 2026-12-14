@@ -1,0 +1,88 @@
+---
+// 記事一覧の「前へ・ページ番号・次へ」を表示するコンポーネント
+
+interface Props {
+  // 今いるページの番号（1 から数える）
+  currentPage: number;
+  // 最後のページの番号
+  lastPage: number;
+  // 一覧のトップの URL（例: "/blog/"）。2 ページ目以降は "/blog/2/" のようになる
+  baseUrl: string;
+}
+
+const { currentPage, lastPage, baseUrl } = Astro.props;
+
+// ページ番号から URL を作る関数。`(page: number): string =>` は引数と戻り値に型をつけたアロー関数
+// `条件 ? A : B` は三項演算子で、条件が true なら A、false なら B になる
+const pageUrl = (page: number): string => (page === 1 ? baseUrl : `${baseUrl}${page}/`);
+
+// Array.from({ length: n }, 関数) は長さ n の配列を作り、各要素を関数の戻り値で埋める
+// `(_, i) => i + 1` の `_` は「使わない引数」を表す慣習的な名前。結果は [1, 2, ..., lastPage]
+const pages = Array.from({ length: lastPage }, (_, i) => i + 1);
+
+// 前のページ・次のページの URL。存在しないときは undefined にする
+const prevUrl = currentPage > 1 ? pageUrl(currentPage - 1) : undefined;
+const nextUrl = currentPage < lastPage ? pageUrl(currentPage + 1) : undefined;
+
+// 何度も使うクラス名を変数にまとめる
+const itemClass =
+  "inline-flex min-w-10 items-center justify-center rounded-lg border px-3 py-2 text-sm font-bold transition";
+---
+
+{/* ページが 2 つ以上あるときだけ表示する */}
+{/* ページ送りのナビゲーション。リストで前へ・番号・次へを横に並べる */}
+{/* 注意: 丸かっこの直後（要素より前）は JavaScript として読まれるので、波かっこ付きのコメントを置くとオブジェクトと誤解されてビルドが失敗する。コメントは式の外か、要素の子の位置に書く */}
+{
+  lastPage > 1 && (
+    <nav aria-label="ページ送り" class="mt-12">
+      <ul class="flex flex-wrap items-center justify-center gap-2">
+        <li>
+          {/* prevUrl があればリンク、なければ押せない見た目の span を出す（三項演算子の両側に丸かっこで要素を書く） */}
+          {/* class:list に配列を渡すと、要素を空白でつないだクラス名になる。rel の prev は前のページを表す */}
+          {/* 押せない項目の文字色は、ダーク表示でも読めるよう stone-600 より明るい stone-500 にする */}
+          {prevUrl ? (
+            <a href={prevUrl} rel="prev" class:list={[itemClass, "border-stone-300 hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800"]}>
+              ← 前へ
+            </a>
+          ) : (
+            <span class:list={[itemClass, "cursor-not-allowed border-stone-200 text-stone-400 dark:border-stone-800 dark:text-stone-500"]} aria-hidden="true">
+              ← 前へ
+            </span>
+          )}
+        </li>
+        {/* 1 から lastPage までのページ番号ごとにリンクを作る */}
+        {pages.map((page) => (
+          <li>
+            {/* class:list は Astro の属性で、配列やオブジェクトからクラス名を組み立てる。オブジェクトのキーは値が true のときだけ使われる */}
+            {/* 今いるページは白い文字なので、コントラストを保てる濃い brand-700 を背景にする */}
+            <a
+              href={pageUrl(page)}
+              aria-current={page === currentPage ? "page" : undefined}
+              class:list={[
+                itemClass,
+                {
+                  "border-brand-700 bg-brand-700 text-white": page === currentPage,
+                  "border-stone-300 hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800": page !== currentPage,
+                },
+              ]}
+            >
+              {page}
+            </a>
+          </li>
+        ))}
+        <li>
+          {/* 次のページも同じ考え方。rel の next は次のページを表す */}
+          {nextUrl ? (
+            <a href={nextUrl} rel="next" class:list={[itemClass, "border-stone-300 hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800"]}>
+              次へ →
+            </a>
+          ) : (
+            <span class:list={[itemClass, "cursor-not-allowed border-stone-200 text-stone-400 dark:border-stone-800 dark:text-stone-500"]} aria-hidden="true">
+              次へ →
+            </span>
+          )}
+        </li>
+      </ul>
+    </nav>
+  )
+}

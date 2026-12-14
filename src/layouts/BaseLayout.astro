@@ -1,0 +1,128 @@
+---
+// すべてのページで共通の外枠（html・head・ヘッダー・フッター）を出すレイアウト
+// 各ページは <BaseLayout title="..."> 中身 </BaseLayout> のように使い、中身は下の <slot /> の位置に入る
+
+// `import "ファイル"` のように from を付けないと、値は受け取らずファイルを読み込むだけ（CSS をページに含める）
+// fontsource のパッケージはフォントの @font-face を定義した CSS を持っている。400 と 700 の太さを読み込む
+import "@fontsource/m-plus-rounded-1c/400.css";
+import "@fontsource/m-plus-rounded-1c/700.css";
+// 可変フォント（太さを自由に変えられるフォント）版の M PLUS 1 Code。パッケージ名だけで index.css が読まれる
+import "@fontsource-variable/m-plus-1-code";
+// サイト全体の CSS（Tailwind の入口）
+import "../styles/global.css";
+
+import Footer from "../components/Footer.astro";
+import Header from "../components/Header.astro";
+import { SITE } from "../lib/site";
+
+interface Props {
+  // ページのタイトル。省略するとサイト名だけになる
+  title?: string;
+  // ページの説明文（meta description と OGP に使う）
+  description?: string;
+  // OGP 画像の URL かパス（例: "/icon.png" や "/_astro/xxx.jpg"）
+  ogImage?: string;
+  // OGP の種類。記事ページは "article"、それ以外は "website"
+  ogType?: "website" | "article";
+  // 記事の公開日（記事ページだけ渡す）
+  publishedTime?: Date;
+}
+
+// 分割代入の `名前 = 値` は、その props が渡されなかったときの既定値
+const { title, description = SITE.description, ogImage = SITE.ogImage, ogType = "website", publishedTime } = Astro.props;
+
+// タイトルがあれば「タイトル | サイト名」、なければサイト名だけにする
+const fullTitle = title ? `${title} | ${SITE.name}` : SITE.name;
+
+// new URL(パス, 基準URL) で絶対 URL を作る。Astro.site は astro.config.mjs の site の値
+// Astro.site は設定がないと undefined になりうる型なので、予備の値を入れておく
+// `??` は「左が null か undefined のときだけ右を使う」演算子（Null 合体演算子）
+const siteUrl = Astro.site ?? new URL("https://kght6123.page");
+// canonical は「このページの正式な URL」。検索エンジンに重複ページをまとめてもらうために使う
+const canonicalUrl = new URL(Astro.url.pathname, siteUrl);
+// OGP 画像も絶対 URL にする（SNS は相対パスを読めないため）
+const ogImageUrl = new URL(ogImage, siteUrl);
+
+// この下のテンプレートの先頭にある doctype の行は「HTML5 の文書です」という宣言
+// html 要素の lang 属性を ja にすると、ブラウザや読み上げソフトに日本語のページだと伝わる
+// head にはページの情報（タイトル・メタ情報・読み込むファイル）、body には画面に表示する中身を書く
+---
+
+<!doctype html>
+<html lang="ja">
+  <head>
+    {/* 文字コードと、スマホでの表示幅の指定 */}
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {/* title はブラウザのタブに出る名前。meta description は検索結果に出る説明文 */}
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    {/* 属性値に URL オブジェクトを渡すと、文字列に変換されて出力される */}
+    <link rel="canonical" href={canonicalUrl} />
+    {/* ファビコン（タブのアイコン）と、スマホのホーム画面に追加したときのアイコン */}
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />
+    {/* RSS とサイトマップの場所をブラウザや検索エンジンに知らせる */}
+    <link rel="alternate" type="application/rss+xml" title={SITE.name} href="/rss.xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    {/* Astro.generator は、使っている Astro のバージョン名を表す文字列 */}
+    <meta name="generator" content={Astro.generator} />
+
+    {/* OGP（Facebook や X などでリンクを共有したときに出るカード）の情報 */}
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:locale" content="ja_JP" />
+    {/* publishedTime があるときだけ、ISO 形式の日時文字列で出力する */}
+    {publishedTime && <meta property="article:published_time" content={publishedTime.toISOString()} />}
+    {/* X（旧 Twitter）用のカード情報。summary_large_image は大きな画像付きのカード */}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@kght6123" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+
+    {/* is:inline を付けた script は Astro が加工せず、書いたとおり HTML に埋め込む */}
+    {/* HTML の圧縮で改行が詰められても壊れないよう、中のコメントは行コメントではなく、スラッシュとアスタリスクで囲む形式にしている */}
+    {/* 画面を描く前に実行されるので、ダーク表示の人に一瞬白い画面が見える（ちらつき）のを防げる */}
+    <script is:inline>
+      /* 即時実行関数。関数を定義してすぐ呼び出し、中の変数を外に漏らさない */
+      (() => {
+        /* try / catch は、中でエラーが起きても catch に処理を移して止まらないようにする構文 */
+        try {
+          /* 保存済みの設定（"dark" か "light"）。なければ null */
+          const stored = localStorage.getItem("theme");
+          /* matchMedia で OS の「ダークモード」設定を調べる。matches が true ならダーク */
+          const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          /* 保存済みの設定があればそれを優先し、なければ OS の設定に従う */
+          const isDark = stored ? stored === "dark" : prefersDark;
+          /* toggle(クラス名, 真偽値) は、真なら付け、偽なら外す */
+          document.documentElement.classList.toggle("dark", isDark);
+        } catch (error) {
+          /* localStorage が使えない環境では何もしない（ライト表示のまま） */
+        }
+      })();
+    </script>
+  </head>
+  <body class="flex min-h-screen flex-col">
+    {/* キーボード利用者が、ヘッダーを飛ばして本文へ移動できるリンク。普段は隠し、フォーカス時だけ表示する */}
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow dark:focus:bg-stone-900"
+    >
+      本文へ移動
+    </a>
+    {/* 自作のヘッダーコンポーネントを呼び出す */}
+    <Header />
+    {/* flex-1 で、本文が短いページでもフッターを画面の下に押し下げる */}
+    <main id="main" class="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6">
+      {/* slot は、レイアウトを使う側がタグの間に書いた中身を差し込む場所 */}
+      <slot />
+    </main>
+    {/* 自作のフッターコンポーネントを呼び出す */}
+    <Footer />
+  </body>
+</html>

@@ -1,0 +1,68 @@
+---
+// 記事 1 件分のカード（サムネイル・カテゴリー・タイトル・日付・説明）を表示するコンポーネント
+
+// astro:assets の Image コンポーネントは、ビルド時に画像を縮小・変換（webp など）して最適な <img> を出力する
+import { Image } from "astro:assets";
+// 同じフォルダのコンポーネントは "./ファイル名.astro" で読み込む
+import CategoryBadge from "./CategoryBadge.astro";
+import FormattedDate from "./FormattedDate.astro";
+// 型だけを読み込む。Post は src/lib/posts.ts で定義した「記事 1 件」の型
+import type { Post } from "../lib/posts";
+import { postUrl } from "../lib/posts";
+
+interface Props {
+  post: Post;
+  // 見出しのレベル。ページの構造に合わせて h2 / h3 を選べるようにする
+  // `"h2" | "h3"` は「文字列 "h2" か "h3" のどちらか」だけを許す型（リテラル型のユニオン）
+  headingLevel?: "h2" | "h3";
+  // 画像を先に読み込むか（最初に見えるカードだけ eager にする）
+  eager?: boolean;
+}
+
+// `= "h3"` のように分割代入で `=` を書くと、値が渡されなかったときの既定値になる
+const { post, headingLevel = "h3", eager = false } = Astro.props;
+// 変数名を大文字で始めると、テンプレートで `<Heading>` のようにタグ名として使える（動的なタグ）
+const Heading = headingLevel;
+// `post.data` に frontmatter の値（schema で検査・変換済み）が入っている
+const { title, description, image, category, date } = post.data;
+---
+
+{/* article 要素は「それだけで意味がまとまった内容」を表す。group クラスで、子要素のホバー表示に使う */}
+<article class="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-stone-800 dark:bg-stone-900">
+  {/* image がある記事だけサムネイルを出す */}
+  {
+    image && (
+      <div class="aspect-[16/9] overflow-hidden bg-stone-100 dark:bg-stone-800">
+        {/* 空の alt は、装飾目的の画像として読み上げを省略させる（タイトルが隣にあるため） */}
+        {/* 属性の値を波かっこで囲むと JavaScript の値を渡せる。widths は作る画像の幅の配列、sizes は表示幅の目安 */}
+        {/* loading 属性は三項演算子で eager（すぐ読む）か lazy（見えそうになってから読む）を選ぶ */}
+        <Image
+          src={image}
+          alt=""
+          widths={[400, 640, 800]}
+          sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw"
+          format="webp"
+          loading={eager ? "eager" : "lazy"}
+          class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+        />
+      </div>
+    )
+  }
+  {/* カードの文字部分。flex-1 で残りの高さを埋め、カードの高さをそろえる */}
+  <div class="flex flex-1 flex-col gap-2 p-5">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-stone-500 dark:text-stone-400">
+      {/* 子コンポーネントに属性として値を渡す。受け取った側では Astro.props で読める */}
+      <CategoryBadge category={category} />
+      <FormattedDate date={date} />
+    </div>
+    {/* Heading は h2 か h3 になる動的なタグ */}
+    <Heading class="text-lg leading-snug font-bold text-stone-900 dark:text-stone-50">
+      {/* after 疑似要素をカード全体に広げて、カードのどこを押してもリンクが開くようにする */}
+      <a href={postUrl(post)} class="after:absolute after:inset-0 hover:text-brand-700 dark:hover:text-brand-300">
+        {title}
+      </a>
+    </Heading>
+    {/* line-clamp-3 で説明文を 3 行までにして、あふれた分は省略記号にする */}
+    {description && <p class="line-clamp-3 text-sm text-stone-600 dark:text-stone-400">{description}</p>}
+  </div>
+</article>

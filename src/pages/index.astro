@@ -1,0 +1,73 @@
+---
+// トップページ（URL は "/"）。src/pages の中のファイルの場所が、そのまま URL になる（ファイルベースルーティング）
+
+import PostGrid from "../components/PostGrid.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { getArticles } from "../lib/posts";
+import { SITE } from "../lib/site";
+
+// 記事（About などを除く）を新しい順で取得する。frontmatter では最上位で await が使える
+const articles = await getArticles();
+// slice(0, 6) は配列の 0 番目から 6 番目の手前まで（= 先頭 6 件）を取り出す
+const latest = articles.slice(0, SITE.pageSize);
+// filter は、関数が true を返した要素だけを集めた新しい配列を作る
+const featured = articles.filter((post) => post.data.featuredPost);
+const popular = articles.filter((post) => post.data.topArticle);
+---
+
+{/* レイアウトのタグで中身を囲むと、中身がレイアウトの slot の位置に入る。title を渡さないとサイト名だけになる */}
+<BaseLayout>
+  {/* 自己紹介とサイトの説明 */}
+  <section class="mb-14 overflow-hidden rounded-3xl bg-linear-to-br from-brand-50 via-white to-amber-50 p-8 ring-1 ring-stone-200 sm:p-12 dark:from-brand-900/40 dark:via-stone-900 dark:to-stone-900 dark:ring-stone-800">
+    {/* class 属性に Tailwind のユーティリティクラスを空白区切りで並べる。dark: が付いたものはダーク表示のときだけ効く */}
+    <p class="text-sm font-bold tracking-widest text-brand-700 dark:text-brand-300">kght6123 / げぐはつ書房</p>
+    {/* 波かっこで SITE.tagline（キャッチコピー）を見出しに埋め込む。sm: は画面幅 640px 以上で効くクラス */}
+    <h1 class="mt-2 text-3xl font-bold text-stone-900 sm:text-4xl dark:text-stone-50">{SITE.tagline}</h1>
+    {/* サイトの紹介文。max-w-2xl で 1 行が長くなりすぎないようにする */}
+    <p class="mt-4 max-w-2xl text-stone-600 dark:text-stone-300">
+      Web フロントエンド（React・Next.js・Tailwind CSS）を中心に、Java や Android、ガジェットのことなど、日々の学びを書いています。
+    </p>
+    {/* flex と flex-wrap で、ボタンを横に並べ、入りきらなければ折り返す */}
+    <div class="mt-6 flex flex-wrap gap-3">
+      {/* a 要素はリンク。href に移動先のパスを書く */}
+      {/* 白い文字が読みやすいよう（WCAG AA のコントラスト比 4.5:1 以上）、背景は濃いめの brand-700、ホバー時はさらに濃い brand-900 にする */}
+      <a href="/blog/" class="rounded-full bg-brand-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-900">記事一覧を見る</a>
+      <a href="/about/" class="rounded-full border border-stone-300 px-5 py-2.5 text-sm font-bold transition hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800">About</a>
+    </div>
+  </section>
+
+  {/* aria-labelledby で、セクションの名前を見出しの id から読み上げさせる */}
+  <section aria-labelledby="latest-heading" class="mb-14">
+    {/* id 属性は、ページ内で 1 つだけの名前。上の aria-labelledby から参照される */}
+    <h2 id="latest-heading" class="mb-6 text-2xl font-bold text-stone-900 dark:text-stone-50">新着記事</h2>
+    {/* 最初の 3 枚は画面にすぐ見えるので、画像を eager で読み込む */}
+    <PostGrid posts={latest} eagerCount={3} />
+    {/* 一覧ページへのリンク。hover: はマウスを乗せたときだけ効くクラス */}
+    <p class="mt-8 text-center">
+      <a href="/blog/" class="font-bold text-brand-700 underline-offset-4 hover:underline dark:text-brand-300">すべての記事を見る →</a>
+    </p>
+  </section>
+
+  {/* 注目の記事が 1 件以上あるときだけセクションを出す */}
+  {
+    featured.length > 0 && (
+      <section aria-labelledby="featured-heading" class="mb-14">
+        {/* 丸かっこの中には要素を 1 つだけ書く（ここでは section）。その中は普通の HTML と同じ */}
+        <h2 id="featured-heading" class="mb-6 text-2xl font-bold text-stone-900 dark:text-stone-50">注目の記事</h2>
+        {/* 注目の記事だけを集めた配列をグリッドに渡す */}
+        <PostGrid posts={featured} />
+      </section>
+    )
+  }
+
+  {/* よく読まれている記事も、1 件以上あるときだけ出す */}
+  {
+    popular.length > 0 && (
+      <section aria-labelledby="popular-heading">
+        <h2 id="popular-heading" class="mb-6 text-2xl font-bold text-stone-900 dark:text-stone-50">よく読まれている記事</h2>
+        {/* よく読まれている記事の配列をグリッドに渡す */}
+        <PostGrid posts={popular} />
+      </section>
+    )
+  }
+</BaseLayout>

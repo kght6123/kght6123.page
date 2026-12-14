@@ -1,0 +1,25 @@
+---
+// 記事のタグを小さなラベルとして横に並べるコンポーネント
+
+interface Props {
+  // `string[]` は「文字列の配列」の型
+  tags: string[];
+}
+
+const { tags } = Astro.props;
+---
+
+{/* 「条件 && (要素)」は、条件が true のときだけ要素を出す書き方。tags.length が 0 より大きいときだけなので、空の配列なら何も出さない */}
+{
+  tags.length > 0 && (
+    <ul class="flex flex-wrap gap-2" aria-label="タグ">
+      {/* 配列の map メソッドにアロー関数を渡し、要素を 1 つずつ HTML に変換して並べる */}
+      {tags.map((tag) => (
+        <li class="rounded-full border border-stone-300 px-2.5 py-0.5 text-xs text-stone-600 dark:border-stone-700 dark:text-stone-400">
+          {/* 文字の「#」のあとに、波かっこで囲んだ tag 変数の中身を出す */}
+          #{tag}
+        </li>
+      ))}
+    </ul>
+  )
+}
